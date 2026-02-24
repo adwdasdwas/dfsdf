@@ -1,0 +1,231 @@
+local player = game.Players.LocalPlayer
+local playerGui = player:WaitForChild("PlayerGui")
+
+local humanoidRootPart
+local function getHumanoidRootPart()
+    local char = player.Character or player.CharacterAdded:Wait()
+    return char:WaitForChild("HumanoidRootPart")
+end
+
+humanoidRootPart = getHumanoidRootPart()
+
+local tpPositions = {[1] = nil, [2] = nil}
+local markers = {[1] = nil, [2] = nil}
+
+local teleportEnabled = false
+local speedEnabled = false
+local runSpeedEnabled = false
+local teleportSpeed = 67 -- fixed speed
+local runSpeedValue = 100
+
+-- Red vertical line following player
+local followLine = Instance.new("Part")
+followLine.Shape = Enum.PartType.Cylinder
+followLine.Anchored = true
+followLine.CanCollide = false
+followLine.Material = Enum.Material.Neon
+followLine.Color = Color3.fromRGB(255, 0, 0)
+followLine.Size = Vector3.new(0.3, 5, 0.3)
+followLine.Parent = workspace
+
+game:GetService("RunService").RenderStepped:Connect(function()
+    if humanoidRootPart and followLine then
+        local pos = humanoidRootPart.Position
+        followLine.CFrame = CFrame.new(pos + Vector3.new(0, 2.5, 0))
+    end
+end)
+
+player.CharacterAdded:Connect(function(char)
+    humanoidRootPart = char:WaitForChild("HumanoidRootPart")
+    local humanoid = char:WaitForChild("Humanoid")
+    if runSpeedEnabled then
+        humanoid.WalkSpeed = runSpeedValue
+    else
+        humanoid.WalkSpeed = 16
+    end
+end)
+
+-- GUI setup
+local screenGui = Instance.new("ScreenGui")
+screenGui.Name = "VloxyGUI"
+screenGui.Parent = playerGui
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 200, 0, 320)
+frame.Position = UDim2.new(0.5, -100, 0.5, -160)
+frame.BackgroundColor3 = Color3.fromRGB(20, 20, 20)
+frame.BorderSizePixel = 0
+frame.Parent = screenGui
+frame.Active = true
+frame.Draggable = true
+
+local titleLabel = Instance.new("TextLabel")
+titleLabel.Size = UDim2.new(1, 0, 0, 40)
+titleLabel.Position = UDim2.new(0, 0, 0, 5)
+titleLabel.BackgroundTransparency = 1
+titleLabel.Text = "Vloxy Smei - Teleport OFF - Speed OFF - Run Speed OFF"
+titleLabel.Font = Enum.Font.GothamBold
+titleLabel.TextSize = 18
+titleLabel.TextColor3 = Color3.fromRGB(255, 50, 50)
+titleLabel.Parent = frame
+
+local function createButton(text, posY)
+    local button = Instance.new("TextButton")
+    button.Size = UDim2.new(1, -20, 0, 40)
+    button.Position = UDim2.new(0, 10, 0, posY)
+    button.BackgroundColor3 = Color3.fromRGB(180, 0, 0)
+    button.BorderSizePixel = 0
+    button.Text = text
+    button.Font = Enum.Font.GothamSemibold
+    button.TextSize = 20
+    button.TextColor3 = Color3.fromRGB(255, 255, 255)
+    button.Parent = frame
+    return button
+end
+
+local function createOrUpdateMarker(index, cframe)
+    if markers[index] then
+        markers[index]:Destroy()
+        markers[index] = nil
+    end
+
+    local markerModel = Instance.new("Model")
+    markerModel.Name = "TPMarker" .. index
+    markerModel.Parent = workspace
+
+    local circle = Instance.new("Part")
+    circle.Shape = Enum.PartType.Cylinder
+    circle.Anchored = true
+    circle.CanCollide = false
+    circle.Material = Enum.Material.Neon
+    circle.Color = Color3.fromRGB(255, 0, 0)
+    circle.Size = Vector3.new(20, 0.3, 20)
+    circle.CFrame = CFrame.new(cframe.Position) * CFrame.Angles(math.rad(90), 0, 0) + Vector3.new(0, 0.15, 0)
+    circle.Parent = markerModel
+
+    markers[index] = markerModel
+end
+
+local buttons = {}
+buttons.tp1 = createButton("TP 1", 50)
+buttons.tp2 = createButton("TP 2", 100)
+buttons.set1 = createButton("Set 1", 150)
+buttons.set2 = createButton("Set 2", 200)
+
+-- Smooth teleport function at fixed speed 67
+local function smoothTeleport(targetCFrame)
+    if not humanoidRootPart then return end
+
+    local startPos = humanoidRootPart.CFrame.Position
+    local endPos = targetCFrame.Position
+    local steps = 20 -- number of steps for smoothness
+
+    for i = 1, steps do
+        if not teleportEnabled then break end
+        local alpha = i / steps
+        local interpPos = startPos:Lerp(endPos, alpha)
+        humanoidRootPart.CFrame = CFrame.new(interpPos)
+        wait(1 / teleportSpeed)
+    end
+end
+
+buttons.set1.MouseButton1Click:Connect(function()
+    if humanoidRootPart then
+        tpPositions[1] = humanoidRootPart.CFrame
+        createOrUpdateMarker(1, tpPositions[1])
+        buttons.set1.Text = "Set 1 (Saved)"
+        wait(1)
+        buttons.set1.Text = "Set 1"
+    end
+end)
+
+buttons.set2.MouseButton1Click:Connect(function()
+    if humanoidRootPart then
+        tpPositions[2] = humanoidRootPart.CFrame
+        createOrUpdateMarker(2, tpPositions[2])
+        buttons.set2.Text = "Set 2 (Saved)"
+        wait(1)
+        buttons.set2.Text = "Set 2"
+    end
+end)
+
+buttons.tp1.MouseButton1Click:Connect(function()
+    if tpPositions[1] then
+        if teleportEnabled and speedEnabled then
+            smoothTeleport(tpPositions[1])
+        else
+            humanoidRootPart.CFrame = tpPositions[1]
+        end
+    else
+        buttons.tp1.Text = "TP 1 (Not Set)"
+        wait(1)
+        buttons.tp1.Text = "TP 1"
+    end
+end)
+
+buttons.tp2.MouseButton1Click:Connect(function()
+    if tpPositions[2] then
+        if teleportEnabled and speedEnabled then
+            smoothTeleport(tpPositions[2])
+        else
+            humanoidRootPart.CFrame = tpPositions[2]
+        end
+    else
+        buttons.tp2.Text = "TP 2 (Not Set)"
+        wait(1)
+        buttons.tp2.Text = "TP 2"
+    end
+end)
+
+local UserInputService = game:GetService("UserInputService")
+
+local function updateTitle()
+    local teleportStatus = teleportEnabled and "ON" or "OFF"
+    local speedStatus = speedEnabled and "ON" or "OFF"
+    local runSpeedStatus = runSpeedEnabled and "ON" or "OFF"
+    titleLabel.Text = "Vloxy Smei - Teleport " .. teleportStatus .. " - Speed " .. speedStatus .. " - Run Speed " .. runSpeedStatus
+end
+
+UserInputService.InputBegan:Connect(function(input, gameProcessed)
+    if gameProcessed then return end
+
+    if input.KeyCode == Enum.KeyCode.C then
+        runSpeedEnabled = not runSpeedEnabled
+        if player.Character and player.Character:FindFirstChild("Humanoid") then
+            local humanoid = player.Character.Humanoid
+            humanoid.WalkSpeed = runSpeedEnabled and runSpeedValue or 16
+        end
+        updateTitle()
+    elseif input.KeyCode == Enum.KeyCode.V then
+        speedEnabled = not speedEnabled
+        updateTitle()
+    elseif input.KeyCode == Enum.KeyCode.E then
+        if tpPositions[1] then
+            if teleportEnabled and speedEnabled then
+                smoothTeleport(tpPositions[1])
+            else
+                humanoidRootPart.CFrame = tpPositions[1]
+            end
+        end
+    elseif input.KeyCode == Enum.KeyCode.R then
+        if tpPositions[2] then
+            if teleportEnabled and speedEnabled then
+                smoothTeleport(tpPositions[2])
+            else
+                humanoidRootPart.CFrame = tpPositions[2]
+            end
+        end
+    end
+end)
+
+local madeByLabel = Instance.new("TextLabel")
+madeByLabel.Size = UDim2.new(1, 0, 0, 30)
+madeByLabel.Position = UDim2.new(0, 0, 0, 280)
+madeByLabel.BackgroundTransparency = 1
+madeByLabel.Text = "Made by Vloxy"
+madeByLabel.Font = Enum.Font.Gotham
+madeByLabel.TextSize = 16
+madeByLabel.TextColor3 = Color3.fromRGB(200, 200, 200)
+madeByLabel.Parent = frame
+
+updateTitle()
